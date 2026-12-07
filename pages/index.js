@@ -1093,6 +1093,11 @@ export default function Home({ rol, cerrarSesion }) {
   async function guardarChecklist(){
     if(guardandoChecklist) return
     if(!formChecklist.mecanico){avisar('Seleccioná tu nombre antes de guardar','error');return}
+    if((formChecklist.tipo||tipoChecklist)==='entrega'&&cargarServiceChecklist){
+      const patenteService=(formChecklist.patente||'').toUpperCase().replace(/[^A-Z0-9]/g,'')
+      if(!patenteService){avisar('Completá la patente para poder cargar el service','error');return}
+      if(!parseNum(formServiceChecklist.km)){avisar('Completá los km para poder cargar el service','error');return}
+    }
     setGuardandoChecklist(true)
     const datos={trabajo_id:formChecklist.trabajo_id||null,fecha_entrega:formChecklist.fecha_entrega,vehiculo:formChecklist.vehiculo,patente:formChecklist.patente,color:formChecklist.color,mecanico:formChecklist.mecanico,items:formChecklist.items,observacion_general:formChecklist.observacion_general,tipo:formChecklist.tipo||tipoChecklist,fotos:fotosChecklistSubidas}
     let error
@@ -1113,23 +1118,19 @@ export default function Home({ rol, cerrarSesion }) {
     }
     if((formChecklist.tipo||tipoChecklist)==='entrega'&&cargarServiceChecklist){
       const patenteService=(formChecklist.patente||'').toUpperCase().replace(/[^A-Z0-9]/g,'')
-      if(!patenteService||!parseNum(formServiceChecklist.km)){
-        avisar('Checklist guardado, pero el service no se cargó: falta la patente o los km','error')
-      } else {
-        const{error:errService}=await supabase.from('services').insert({
-          patente:patenteService, fecha:formChecklist.fecha_entrega,
-          km:Number(parseNum(formServiceChecklist.km))||null,
-          aceite:formServiceChecklist.aceite||null, filtro_aceite:formServiceChecklist.filtro_aceite||null,
-          filtro_aire:formServiceChecklist.filtro_aire||null, aditivo:formServiceChecklist.aditivo||null,
-          filtro_combustible:formServiceChecklist.filtro_combustible||null,
-          engrase:formServiceChecklist.engrase, caja:formServiceChecklist.caja, diferencial:formServiceChecklist.diferencial,
-          proximo_km:parseNum(formServiceChecklist.proximo_km)?Number(parseNum(formServiceChecklist.proximo_km)):null,
-          correa_km:parseNum(formServiceChecklist.correa_km)?Number(parseNum(formServiceChecklist.correa_km)):null,
-          correa_proximo_km:parseNum(formServiceChecklist.correa_proximo_km)?Number(parseNum(formServiceChecklist.correa_proximo_km)):null,
-          observaciones:formServiceChecklist.observaciones||null
-        })
-        if(errService)avisar('Checklist guardado, pero el service no se pudo cargar: '+errService.message,'error')
-      }
+      const{error:errService}=await supabase.from('services').insert({
+        patente:patenteService, fecha:formChecklist.fecha_entrega,
+        km:Number(parseNum(formServiceChecklist.km))||null,
+        aceite:formServiceChecklist.aceite||null, filtro_aceite:formServiceChecklist.filtro_aceite||null,
+        filtro_aire:formServiceChecklist.filtro_aire||null, aditivo:formServiceChecklist.aditivo||null,
+        filtro_combustible:formServiceChecklist.filtro_combustible||null,
+        engrase:formServiceChecklist.engrase, caja:formServiceChecklist.caja, diferencial:formServiceChecklist.diferencial,
+        proximo_km:parseNum(formServiceChecklist.proximo_km)?Number(parseNum(formServiceChecklist.proximo_km)):null,
+        correa_km:parseNum(formServiceChecklist.correa_km)?Number(parseNum(formServiceChecklist.correa_km)):null,
+        correa_proximo_km:parseNum(formServiceChecklist.correa_proximo_km)?Number(parseNum(formServiceChecklist.correa_proximo_km)):null,
+        observaciones:formServiceChecklist.observaciones||null
+      })
+      if(errService){avisar('Checklist guardado, pero el service no se pudo cargar: '+errService.message,'error');setGuardandoChecklist(false);return}
     }
     setFormChecklist({trabajo_id:'',vehiculo:'',patente:'',color:'',tipo:tipoChecklist,fecha_entrega:new Date().toISOString().split('T')[0],mecanico:'',observacion_general:'',items:itemsVacios(tipoChecklist)})
     setCargarServiceChecklist(false)
@@ -1145,6 +1146,8 @@ export default function Home({ rol, cerrarSesion }) {
     setTipoChecklist(tipo)
     setFormChecklist({trabajo_id:ch.trabajo_id||'',vehiculo:ch.vehiculo||'',patente:ch.patente||'',color:ch.color||'',tipo,fecha_entrega:ch.fecha_entrega||new Date().toISOString().split('T')[0],mecanico:ch.mecanico||'',observacion_general:ch.observacion_general||'',items:ch.items||itemsVacios(tipo)})
     setFotosChecklistSubidas(ch.fotos||[])
+    setCargarServiceChecklist(false)
+    setFormServiceChecklist({km:'',aceite:'',filtro_aceite:'',filtro_aire:'',aditivo:'',filtro_combustible:'',engrase:false,caja:false,diferencial:false,proximo_km:'',correa_km:'',correa_proximo_km:'',observaciones:''})
     setChecklistActivo(ch);setEditandoChecklist(true);setVistaChecklist('nuevo')
   }
 
@@ -2268,7 +2271,7 @@ return (
                   <div className={styles.formGrid}>
                     <div className={styles.formGroup} style={{gridColumn:'1/-1'}}><label>Buscar cliente</label><BuscadorCliente trabajos={trabajos} onSeleccionar={seleccionarClienteChecklist}/></div>
                     <div className={styles.formGroup}><label>Vehículo</label><input value={formChecklist.vehiculo} onChange={e=>setFormChecklist({...formChecklist,vehiculo:e.target.value})} placeholder="VW Amarok V6"/></div>
-                    <div className={styles.formGroup}><label>Patente</label><input value={formChecklist.patente} {...patenteHandlers(formChecklist.patente,v=>setFormChecklist({...formChecklist,patente:v}))} placeholder="AB 123 CD"/><div style={{fontSize:'11px',color:'#6B7488',marginTop:'4px'}}>No hace falta poner el espacio, se agrega solo</div></div>
+                    <div className={styles.formGroup}><label>Patente{cargarServiceChecklist?' *':''}</label><input value={formChecklist.patente} {...patenteHandlers(formChecklist.patente,v=>setFormChecklist({...formChecklist,patente:v}))} placeholder="AB 123 CD"/><div style={{fontSize:'11px',color:'#6B7488',marginTop:'4px'}}>No hace falta poner el espacio, se agrega solo{cargarServiceChecklist?' · Hace falta para cargar el service':''}</div></div>
                     <div className={styles.formGroup}><label>Color</label><input value={formChecklist.color} onChange={e=>setFormChecklist({...formChecklist,color:e.target.value})} placeholder="Blanco"/></div>
                     <div className={styles.formGroup}><label>Fecha de entrega</label><input type="date" value={formChecklist.fecha_entrega} onChange={e=>setFormChecklist({...formChecklist,fecha_entrega:e.target.value})}/></div>
                   </div>
