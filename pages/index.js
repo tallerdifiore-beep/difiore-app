@@ -816,6 +816,14 @@ export default function Home({ rol, cerrarSesion }) {
     setFormApunteVehiculo({id:apunte.id,trabajo_id:apunte.trabajo_id||'',vehiculo_label:apunte.vehiculo_label,es_tarea:!!apunte.es_tarea,bloques:bloquesDeApunte(apunte),fecha:apunte.fecha})
   }
 
+  function borrarApunteDiario(apunte){
+    pedirConfirmacion('¿Borrar este apunte?', async()=>{
+      await supabase.from('apuntes_diarios').delete().eq('id',apunte.id)
+      if(formApunteVehiculo.id===apunte.id)cancelarApunteVehiculo()
+      await cargarApuntesMecanico(mecanicoSeleccionadoApuntes)
+    })
+  }
+
   function cancelarApunteVehiculo(){
     setFormApunteVehiculo(f=>({id:null,trabajo_id:'',vehiculo_label:'',es_tarea:false,bloques:[bloqueVacio()],fecha:f.fecha}))
     setModoManualApunte(false)
@@ -2021,6 +2029,7 @@ return (
                     <span style={{display:'flex',alignItems:'center',gap:'7px'}}>
                       {a.es_tarea&&<span style={{background:'#F2A900',color:'#1A1200',fontSize:'10px',fontWeight:'700',padding:'2px 8px',borderRadius:'10px',textTransform:'uppercase',letterSpacing:'.04em'}}>Tarea</span>}
                       <span>{a.vehiculo_label||'—'}</span>
+                      <button className={styles.btnDelete} style={{fontSize:'10px',padding:'3px 7px'}} onClick={e=>{e.stopPropagation();borrarApunteDiario(a)}}><TrashIcon/></button>
                     </span>
                   </div>
                   {(a.bloques&&a.bloques.length>0)?(
